@@ -26,6 +26,7 @@ interface LearnPlayerProps {
   onDoItForMe: () => void;
   onFinish: () => void;
   onReplay: () => void;
+  onObserve: () => void;
   onTryYourself: () => void;
   onExit: () => void;
 }
@@ -145,6 +146,7 @@ export function LearnPlayer({
   onDoItForMe,
   onFinish,
   onReplay,
+  onObserve,
   onTryYourself,
   onExit,
 }: LearnPlayerProps) {
@@ -195,28 +197,41 @@ export function LearnPlayer({
             diagramPanelOpen={diagramPanelOpen}
             onToggleDiagram={onToggleDiagram}
           />
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onObserve}
+                className="rounded-lg px-3 py-2 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--vml-panel-hover)',
+                  border: '1px solid var(--vml-border)',
+                }}
+              >
+                Observation mode
+              </button>
+              <button
+                type="button"
+                onClick={onTryYourself}
+                className="rounded-lg px-3 py-2 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--vml-accent)',
+                  color: 'var(--vml-accent-text)',
+                }}
+              >
+                Do it yourself (Self)
+              </button>
+            </div>
             <button
               type="button"
               onClick={onReplay}
-              className="flex-1 rounded-lg px-3 py-2 text-xs font-semibold"
+              className="w-full rounded-lg px-3 py-1.5 text-xs font-semibold"
               style={{
                 backgroundColor: 'var(--vml-panel-hover)',
                 border: '1px solid var(--vml-border)',
               }}
             >
               Replay
-            </button>
-            <button
-              type="button"
-              onClick={onTryYourself}
-              className="flex-1 rounded-lg px-3 py-2 text-xs font-semibold"
-              style={{
-                backgroundColor: 'var(--vml-accent)',
-                color: 'var(--vml-accent-text)',
-              }}
-            >
-              Try it yourself
             </button>
           </div>
         </div>

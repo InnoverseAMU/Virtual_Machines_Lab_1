@@ -756,11 +756,24 @@ export function App() {
     resetLearnRun,
   ]);
 
-  const handleTryYourself = useCallback(() => {
-    clearWireTimers();
-    enterLabMode(experimentId, 'self');
-    prevEventIdsRef.current.clear();
-  }, [clearWireTimers, experimentId]);
+  const switchLabMode = useCallback(
+    (targetMode: 'observe' | 'self') => {
+      clearWireTimers();
+      enterLabMode(experimentId, targetMode);
+      prevEventIdsRef.current.clear();
+    },
+    [clearWireTimers, experimentId],
+  );
+
+  const handleObserveMode = useCallback(
+    () => switchLabMode('observe'),
+    [switchLabMode],
+  );
+
+  const handleTryYourself = useCallback(
+    () => switchLabMode('self'),
+    [switchLabMode],
+  );
 
   const handleBackClick = () => {
     if (isLearn) {
@@ -1181,6 +1194,7 @@ export function App() {
             onDoItForMe={applyLearnStepControls}
             onFinish={finishLearn}
             onReplay={handleReplayLearn}
+            onObserve={handleObserveMode}
             onTryYourself={handleTryYourself}
             onExit={() => setConfirmAction('exit-learn')}
           />
