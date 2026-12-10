@@ -23,8 +23,14 @@ import {
 import { getPhysicsModel } from './core/physics/registry';
 import { MAX_OBSERVATION_ROWS } from './core/physics/report';
 import { BenchScene } from './scenes/BenchScene';
+import { BenchScene2D } from './scenes/BenchScene2D';
 import { useControlsStore } from './stores/controlsStore';
 import { enterLabMode } from './stores/modeActions';
+import {
+  getBaseUrl,
+  parsePathRoute,
+  syncBrowserHistory,
+} from './stores/navigation';
 import { useSessionStore } from './stores/sessionStore';
 import { useWiringStore } from './stores/wiringStore';
 import { DiagramPanel } from './ui/DiagramPanel';
@@ -40,6 +46,10 @@ import { RightSidebar } from './ui/RightSidebar';
 import { SolutionBanner } from './ui/SolutionBanner';
 import { ThemeToggleButton } from './ui/ThemeToggleButton';
 import { ToastBanner } from './ui/ToastBanner';
+import {
+  ScrollTrouble2DHint,
+  WorkbenchModeToggle,
+} from './ui/WorkbenchModeToggle';
 
 const STICKY_EVENT_IDS = new Set([
   'mcb-trip',
@@ -61,6 +71,7 @@ export function App() {
   const completedStages = useSessionStore((s) => s.completedStages);
   const observationRows = useSessionStore((s) => s.observationRows);
   const cameraPreset = useSessionStore((s) => s.cameraPreset);
+  const workbenchMode = useSessionStore((s) => s.workbenchMode);
   const showTerminalLabels = useSessionStore((s) => s.showTerminalLabels);
   const sidebarOpen = useSessionStore((s) => s.sidebarOpen);
   const showNumericReadouts = useSessionStore((s) => s.showNumericReadouts);
@@ -682,6 +693,53 @@ export function App() {
     resetLabSession,
   ]);
 
+  useEffect(() => {
+    const initialRoute = parsePathRoute(window.location.pathname, getBaseUrl());
+    if (initialRoute.screen === 'picker') {
+      syncBrowserHistory({ screen: 'picker' }, true);
+    } else if (initialRoute.screen === 'mode') {
+      useSessionStore.getState().selectExperiment(initialRoute.experimentId);
+      goToScreen('mode', { skipHistory: true });
+      syncBrowserHistory(initialRoute, true);
+    } else {
+      enterLabMode(initialRoute.experimentId, initialRoute.mode, {
+        replaceHistory: true,
+      });
+    }
+  }, [goToScreen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const target = parsePathRoute(window.location.pathname, getBaseUrl());
+      const current = useSessionStore.getState();
+
+      if (current.screen === 'lab' && target.screen !== 'lab') {
+        clearWireTimers();
+        performResetBench();
+        clearAllWiresScripted();
+        setConfirmAction(null);
+      }
+
+      if (target.screen === 'picker') {
+        goToScreen('picker', { skipHistory: true });
+        return;
+      }
+
+      if (target.screen === 'mode') {
+        if (current.experimentId !== target.experimentId) {
+          useSessionStore.getState().selectExperiment(target.experimentId);
+        }
+        goToScreen('mode', { skipHistory: true });
+        return;
+      }
+
+      enterLabMode(target.experimentId, target.mode, { skipHistory: true });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [clearWireTimers, performResetBench, clearAllWiresScripted, goToScreen]);
+
   const handleReplayLearn = useCallback(() => {
     clearWireTimers();
     clearAllWiresScripted();
@@ -757,12 +815,21 @@ export function App() {
   return (
     <div className="fixed inset-0 flex overflow-x-clip overflow-y-hidden select-none">
       <div className="relative h-full min-w-0 flex-1 overflow-x-clip overflow-y-hidden">
-        <BenchScene
-          labOutput={evaluation.output}
-          connectionState={evaluation.connectionState}
-          focusIds={isLearn ? currentLearnStep.focus : []}
-          controlsLocked={learnControlsLocked}
-        />
+        {workbenchMode === '2d' ? (
+          <BenchScene2D
+            labOutput={evaluation.output}
+            connectionState={evaluation.connectionState}
+            focusIds={isLearn ? currentLearnStep.focus : []}
+            controlsLocked={learnControlsLocked}
+          />
+        ) : (
+          <BenchScene
+            labOutput={evaluation.output}
+            connectionState={evaluation.connectionState}
+            focusIds={isLearn ? currentLearnStep.focus : []}
+            controlsLocked={learnControlsLocked}
+          />
+        )}
 
         {/* Top bar */}
         <div className="pointer-events-none absolute inset-x-0 top-2.5 z-20 flex flex-wrap items-center justify-between gap-1.5 px-2.5 md:px-3">
@@ -892,36 +959,39 @@ export function App() {
             </div>
           )}
 
-          {/* Center group: per-stage camera presets */}
-          <div
-            className="pointer-events-auto order-3 flex w-full items-center justify-center gap-0.5 rounded-full p-1 shadow-lg backdrop-blur sm:order-none sm:w-auto"
-            style={{
-              backgroundColor: 'var(--vml-panel)',
-              border: '1px solid var(--vml-border)',
-              color: 'var(--vml-text)',
-            }}
-          >
-            {stageCameraPresets.map((p) => {
-              const active = cameraPreset === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setCameraPreset(p.id)}
-                  className="h-6 rounded-full px-2 text-xs font-medium transition md:px-2.5"
-                  style={{
-                    backgroundColor: active
-                      ? 'var(--vml-accent)'
-                      : 'transparent',
-                    color: active
-                      ? 'var(--vml-accent-text)'
-                      : 'var(--vml-text)',
-                  }}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+          {/* Center group: large 3D/2D toggle + per-stage camera presets */}
+          <div className="pointer-events-auto order-3 flex w-full flex-wrap items-center justify-center gap-2 sm:order-none sm:w-auto">
+            <WorkbenchModeToggle />
+            <div
+              className="flex items-center gap-0.5 rounded-full p-1 shadow-lg backdrop-blur"
+              style={{
+                backgroundColor: 'var(--vml-panel)',
+                border: '1px solid var(--vml-border)',
+                color: 'var(--vml-text)',
+              }}
+            >
+              {stageCameraPresets.map((p) => {
+                const active = cameraPreset === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setCameraPreset(p.id)}
+                    className="h-6 rounded-full px-2 text-xs font-medium transition md:px-2.5"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--vml-accent)'
+                        : 'transparent',
+                      color: active
+                        ? 'var(--vml-accent-text)'
+                        : 'var(--vml-text)',
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Reference assets (diagram available in all lab modes; PDF in Self & Observe) */}
@@ -1087,6 +1157,8 @@ export function App() {
         </div>
 
         <ToastBanner />
+
+        <ScrollTrouble2DHint />
 
         {isLearn ? (
           <LearnPlayer

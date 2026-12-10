@@ -37,6 +37,7 @@ import type {
   Wire,
   WireEndpointPair,
 } from '../core/types';
+import { buildRouteState, syncBrowserHistory } from './navigation';
 import { useControlsStore } from './controlsStore';
 import { useWiringStore } from './wiringStore';
 
@@ -232,6 +233,8 @@ interface SessionState {
   observeStepIndex: number;
 
   // View & UI prefs
+  workbenchMode: '3d' | '2d';
+  dismissed3dScrollHint: boolean;
   cameraPreset: CameraPreset | null;
   showTerminalLabels: boolean;
   sidebarOpen: boolean;
@@ -242,7 +245,7 @@ interface SessionState {
   diagramPanelOpen: boolean;
   pdfPreviewAsset: AssetFile | null;
 
-  goToScreen: (screen: AppScreen) => void;
+  goToScreen: (screen: AppScreen, options?: { skipHistory?: boolean }) => void;
   selectExperiment: (id: string) => void;
   setMode: (mode: LabMode) => void;
   setSessionSeed: (seed: number) => void;
@@ -251,6 +254,9 @@ interface SessionState {
   switchSelfStage: (index: number) => void;
   switchLearnStage: (index: number) => void;
   continueToNextStage: () => void;
+  setWorkbenchMode: (mode: '3d' | '2d') => void;
+  toggleWorkbenchMode: () => void;
+  dismiss3dScrollHint: () => void;
   setCameraPreset: (preset: CameraPreset | null) => void;
   toggleTerminalLabels: () => void;
   toggleSidebar: () => void;
@@ -384,6 +390,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   learnFinished: false,
   observeStepIndex: 0,
 
+  workbenchMode: '3d',
+  dismissed3dScrollHint: false,
   cameraPreset: 'overview',
   showTerminalLabels: false,
   sidebarOpen:
@@ -397,12 +405,17 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   diagramPanelOpen: false,
   pdfPreviewAsset: null,
 
-  goToScreen: (screen) =>
+  goToScreen: (screen, options) => {
+    const { experimentId, mode } = get();
     set({
       screen,
       diagramPanelOpen: false,
       pdfPreviewAsset: null,
-    }),
+    });
+    if (!options?.skipHistory) {
+      syncBrowserHistory(buildRouteState(screen, experimentId, mode));
+    }
+  },
 
   selectExperiment: (experimentId) =>
     set({
@@ -431,7 +444,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       learnNoLoadAck: false,
       learnFinished: false,
       observeStepIndex: 0,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
       diagramPanelOpen: false,
       pdfPreviewAsset: null,
@@ -452,7 +467,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       observeStepIndex: 0,
       highlightedNetIndex: null,
       highlightedNetPinned: false,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
     });
   },
 
@@ -501,7 +518,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       activeProbeLead: null,
       identifiedPairs: nextIdentifiedPairs,
       identifiedPhases: nextIdentifiedPhases,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
     });
   },
@@ -560,7 +579,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       validationResult: null,
       resultModalOpen: false,
       showingSolution: false,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
     });
   },
@@ -590,7 +611,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       observationRows: observationRowsByStage[targetStage.id] ?? [],
       highlightedNetIndex: null,
       highlightedNetPinned: false,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
     });
   },
@@ -599,6 +622,15 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     const { currentStageIndex } = get();
     get().switchSelfStage(currentStageIndex + 1);
   },
+
+  setWorkbenchMode: (workbenchMode) => set({ workbenchMode }),
+
+  toggleWorkbenchMode: () =>
+    set((state) => ({
+      workbenchMode: state.workbenchMode === '3d' ? '2d' : '3d',
+    })),
+
+  dismiss3dScrollHint: () => set({ dismissed3dScrollHint: true }),
 
   setCameraPreset: (cameraPreset) => set({ cameraPreset }),
 
@@ -1120,7 +1152,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       learnNoLoadAck: false,
       learnFinished: false,
       observeStepIndex: 0,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
     }),
 
@@ -1163,7 +1197,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       learnNoLoadAck: false,
       learnFinished: false,
       observeStepIndex: 0,
-      cameraPreset: 'overview',
+      workbenchMode: '3d',
+  dismissed3dScrollHint: false,
+  cameraPreset: 'overview',
       toasts: [],
       diagramPanelOpen: false,
       pdfPreviewAsset: null,

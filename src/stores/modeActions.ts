@@ -4,6 +4,7 @@ import { getExperiment } from '../core/experiments/registry';
 import { canonicalPairKey, getScrambledTerminalMap } from '../core/phasor/ex3_5Scramble';
 import type { TerminalId } from '../core/types';
 import { useControlsStore } from './controlsStore';
+import { syncBrowserHistory } from './navigation';
 import {
   createSessionSeed,
   OBSERVE_FIXED_SEED,
@@ -18,7 +19,11 @@ import { useWiringStore } from './wiringStore';
  * mode (or fresh session seed otherwise), and populates locked pre-wired
  * connections for Stage 0 in Observe mode.
  */
-export function enterLabMode(experimentId: string, targetMode: LabMode): void {
+export function enterLabMode(
+  experimentId: string,
+  targetMode: LabMode,
+  options?: { skipHistory?: boolean; replaceHistory?: boolean },
+): void {
   const experiment = getExperiment(experimentId);
   const stage = getStage(experiment, 0);
   const stageComponents = getStageComponents(experiment, stage);
@@ -79,5 +84,13 @@ export function enterLabMode(experimentId: string, targetMode: LabMode): void {
     }
   }
 
-  session.goToScreen('lab');
+  session.goToScreen('lab', {
+    skipHistory: options?.skipHistory || options?.replaceHistory,
+  });
+  if (options?.replaceHistory) {
+    syncBrowserHistory(
+      { screen: 'lab', experimentId, mode: targetMode },
+      true,
+    );
+  }
 }

@@ -440,8 +440,11 @@ export function ExperimentPicker() {
       <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-cyan-950/40 dark:bg-[#060a12]/80">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 text-xs sm:px-6 sm:text-sm lg:px-8">
           {/* Breadcrumb Lab Code */}
-          <div className="flex items-center space-x-2 font-mono font-semibold tracking-wider text-sky-600 sm:space-x-3 dark:text-cyan-400/90">
-            <span className="inline-flex items-center rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700 dark:border-cyan-500/30 dark:bg-cyan-950/60 dark:text-cyan-300">
+          <div className="flex min-w-0 items-center space-x-2 font-mono font-semibold tracking-wider text-sky-600 sm:space-x-3 dark:text-cyan-400/90">
+            <span className="inline-flex shrink-0 items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold tracking-wider text-amber-700 uppercase dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-300">
+              Beta
+            </span>
+            <span className="inline-flex shrink-0 items-center rounded border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700 dark:border-cyan-500/30 dark:bg-cyan-950/60 dark:text-cyan-300">
               EEC2912
             </span>
             <span className="text-slate-400 dark:text-slate-500">•</span>
