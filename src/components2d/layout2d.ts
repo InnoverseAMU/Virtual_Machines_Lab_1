@@ -192,6 +192,7 @@ export function getPresetTransform2D(
   presets: CameraPresetDef[],
   presetId: string | null,
   bounds: StageBounds2D,
+  baseScale = 1,
 ): { panX: number; panY: number; zoom: number } {
   if (!presetId || presetId === 'overview') {
     return { panX: 0, panY: 0, zoom: 1 };
@@ -210,9 +211,10 @@ export function getPresetTransform2D(
   );
   // Closer camera presets zoom in moderately, capped to keep context visible
   const zoom = clamp(8.5 / Math.max(dist, 3.2), 1.15, 2.0);
+  const effectiveScale = baseScale * zoom;
   return {
-    panX: (bounds.cx - targetX) * zoom,
-    panY: (bounds.cy - targetY) * zoom,
+    panX: (bounds.cx - targetX) * effectiveScale,
+    panY: (bounds.cy - targetY) * effectiveScale,
     zoom,
   };
 }

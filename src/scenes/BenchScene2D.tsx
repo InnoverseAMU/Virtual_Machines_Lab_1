@@ -140,25 +140,31 @@ export function BenchScene2D({
     return () => obs.disconnect();
   }, []);
 
-  // Sync camera preset changes into 2D pan/zoom
-  useEffect(() => {
-    if (!cameraPreset) return;
-    const next = getPresetTransform2D(cameraPresets, cameraPreset, stageBounds);
-    setUserZoom(next.zoom);
-    setUserPan({ x: next.panX, y: next.panY });
-  }, [cameraPreset, cameraPresets, stageBounds]);
-
-  // Reset view when switching stage or experiment
-  useEffect(() => {
-    setUserZoom(1);
-    setUserPan({ x: 0, y: 0 });
-  }, [experimentId, currentStageIndex]);
-
   const baseScale = useMemo(() => {
     const sx = (viewport.width - 32) / stageBounds.width;
     const sy = (viewport.height - 32) / stageBounds.height;
     return Math.max(0.28, Math.min(1.35, Math.min(sx, sy)));
   }, [viewport.width, viewport.height, stageBounds.width, stageBounds.height]);
+
+  // Sync camera preset changes into 2D pan/zoom
+  useEffect(() => {
+    if (!cameraPreset) return;
+    const next = getPresetTransform2D(
+      cameraPresets,
+      cameraPreset,
+      stageBounds,
+      baseScale,
+    );
+    setUserZoom(next.zoom);
+    setUserPan({ x: next.panX, y: next.panY });
+  }, [cameraPreset, cameraPresets, stageBounds, baseScale]);
+
+  // Reset view when switching stage or experiment (unless a non-overview preset is active)
+  useEffect(() => {
+    if (cameraPreset && cameraPreset !== 'overview') return;
+    setUserZoom(1);
+    setUserPan({ x: 0, y: 0 });
+  }, [experimentId, currentStageIndex, cameraPreset]);
 
   const effectiveScale = baseScale * userZoom;
   const translateX =

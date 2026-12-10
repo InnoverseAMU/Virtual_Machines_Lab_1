@@ -7,6 +7,7 @@ import {
   getTerminal2DPos,
   MAX_ZOOM_2D,
   MIN_ZOOM_2D,
+  WORLD_TO_PX,
 } from '../components2d/layout2d';
 import { getStageCameraPresets, getStageComponents } from '../core/circuit/stages';
 import { EXPERIMENTS } from '../core/experiments/registry';
@@ -74,6 +75,30 @@ describe('2D layout projection', () => {
         const presets = getStageCameraPresets(stage);
         const overview = getPresetTransform2D(presets, 'overview', bounds);
         expect(overview).toEqual({ panX: 0, panY: 0, zoom: 1 });
+
+        const viewportWidth = 1000;
+        const viewportHeight = 700;
+        const baseScale = Math.max(
+          0.28,
+          Math.min(
+            1.35,
+            Math.min(
+              (viewportWidth - 32) / bounds.width,
+              (viewportHeight - 32) / bounds.height,
+            ),
+          ),
+        );
+        for (const preset of presets) {
+          if (preset.id === 'overview') continue;
+          const tr = getPresetTransform2D(presets, preset.id, bounds, baseScale);
+          const effectiveScale = baseScale * tr.zoom;
+          const tx = viewportWidth / 2 - bounds.cx * effectiveScale + tr.panX;
+          const ty = viewportHeight / 2 - bounds.cy * effectiveScale + tr.panY;
+          const screenX = preset.target[0] * WORLD_TO_PX * effectiveScale + tx;
+          const screenY = preset.target[2] * WORLD_TO_PX * effectiveScale + ty;
+          expect(screenX).toBeCloseTo(viewportWidth / 2, 5);
+          expect(screenY).toBeCloseTo(viewportHeight / 2, 5);
+        }
       }
     }
   });
