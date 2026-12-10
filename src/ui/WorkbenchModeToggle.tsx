@@ -52,7 +52,7 @@ export function WorkbenchModeToggle() {
   );
 }
 
-export function ScrollTrouble2DHint() {
+export function ScrollTrouble2DHint({ inline = false }: { inline?: boolean }) {
   const workbenchMode = useSessionStore((s) => s.workbenchMode);
   const dismissed = useSessionStore((s) => s.dismissed3dScrollHint);
   const setWorkbenchMode = useSessionStore((s) => s.setWorkbenchMode);
@@ -62,7 +62,11 @@ export function ScrollTrouble2DHint() {
 
   return (
     <div
-      className="pointer-events-auto absolute right-3 bottom-3 z-20 flex max-w-xs items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs shadow-xl backdrop-blur-md"
+      className={
+        inline
+          ? 'pointer-events-auto flex w-full max-w-sm items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs shadow-xl backdrop-blur-md'
+          : 'pointer-events-auto absolute right-3 bottom-3 z-20 hidden max-w-xs items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs shadow-xl backdrop-blur-md md:flex'
+      }
       style={{
         backgroundColor: 'var(--vml-panel)',
         border: '1px solid var(--vml-border)',

@@ -1167,6 +1167,10 @@ export function App() {
               )}
             </div>
           </div>
+
+          <div className="order-5 flex w-full justify-center md:hidden">
+            <ScrollTrouble2DHint inline />
+          </div>
         </div>
 
         <ToastBanner />
