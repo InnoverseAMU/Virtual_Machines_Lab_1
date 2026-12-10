@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computePinchTransform2D,
   computeStageBounds2D,
   getComponentTerminals2D,
   getPresetTransform2D,
   getTerminal2DPos,
+  MAX_ZOOM_2D,
+  MIN_ZOOM_2D,
 } from '../components2d/layout2d';
 import { getStageCameraPresets, getStageComponents } from '../core/circuit/stages';
 import { EXPERIMENTS } from '../core/experiments/registry';
@@ -73,5 +76,85 @@ describe('2D layout projection', () => {
         expect(overview).toEqual({ panX: 0, panY: 0, zoom: 1 });
       }
     }
+  });
+
+  it('computes pinch-to-zoom transform anchored at the pinch midpoint', () => {
+    const baseScale = 0.5;
+    const viewportWidth = 400;
+    const viewportHeight = 700;
+    const boundsCx = 500;
+    const boundsCy = 400;
+
+    // 2x pinch spread around (180, 320)
+    const next = computePinchTransform2D({
+      startDist: 100,
+      currDist: 200,
+      startMidX: 180,
+      startMidY: 320,
+      currMidX: 180,
+      currMidY: 320,
+      origZoom: 1,
+      origPanX: 0,
+      origPanY: 0,
+      baseScale,
+      viewportWidth,
+      viewportHeight,
+      boundsCx,
+      boundsCy,
+    });
+    expect(next.zoom).toBe(2);
+
+    // Bench point under (180, 320) before and after pinch should match
+    const scale0 = baseScale * 1;
+    const tx0 = viewportWidth / 2 - boundsCx * scale0;
+    const ty0 = viewportHeight / 2 - boundsCy * scale0;
+    const bx0 = (180 - tx0) / scale0;
+    const by0 = (320 - ty0) / scale0;
+
+    const scale1 = baseScale * next.zoom;
+    const tx1 = viewportWidth / 2 - boundsCx * scale1 + next.panX;
+    const ty1 = viewportHeight / 2 - boundsCy * scale1 + next.panY;
+    const bx1 = (180 - tx1) / scale1;
+    const by1 = (320 - ty1) / scale1;
+
+    expect(bx1).toBeCloseTo(bx0, 6);
+    expect(by1).toBeCloseTo(by0, 6);
+
+    // Clamps extreme pinch ratios
+    const maxClamped = computePinchTransform2D({
+      startDist: 20,
+      currDist: 500,
+      startMidX: 200,
+      startMidY: 350,
+      currMidX: 200,
+      currMidY: 350,
+      origZoom: 1,
+      origPanX: 0,
+      origPanY: 0,
+      baseScale,
+      viewportWidth,
+      viewportHeight,
+      boundsCx,
+      boundsCy,
+    });
+    expect(maxClamped.zoom).toBe(MAX_ZOOM_2D);
+
+    const minClamped = computePinchTransform2D({
+      startDist: 400,
+      currDist: 20,
+      startMidX: 200,
+      startMidY: 350,
+      currMidX: 200,
+      currMidY: 350,
+      origZoom: 1,
+      origPanX: 0,
+      origPanY: 0,
+      baseScale,
+      viewportWidth,
+      viewportHeight,
+      boundsCx,
+      boundsCy,
+    });
+    expect(minClamped.zoom).toBe(MIN_ZOOM_2D);
   });
 });

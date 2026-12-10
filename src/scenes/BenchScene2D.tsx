@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ComponentCard2D } from '../components2d/ComponentCard2D';
 import {
+  clampZoom2D,
+  computePinchTransform2D,
   computeStageBounds2D,
   getPresetTransform2D,
   getTerminal2DPos,
+  MAX_ZOOM_2D,
+  MIN_ZOOM_2D,
 } from '../components2d/layout2d';
 import { Wire2D } from '../components2d/Wire2D';
 import { computeWireCurrentFlows } from '../core/circuit/flow';
@@ -42,6 +46,7 @@ export function BenchScene2D({
   controlsLocked = false,
 }: BenchScene2DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const zoomControlsRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 1200, height: 760 });
   const [userZoom, setUserZoom] = useState(1);
   const [userPan, setUserPan] = useState({ x: 0, y: 0 });
@@ -63,6 +68,26 @@ export function BenchScene2D({
     origPanX: 0,
     origPanY: 0,
     moved: false,
+  });
+  const activeTouchPointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map(),
+  );
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startMidX: number;
+    startMidY: number;
+    origZoom: number;
+    origPanX: number;
+    origPanY: number;
+  }>({
+    active: false,
+    startDist: 1,
+    startMidX: 0,
+    startMidY: 0,
+    origZoom: 1,
+    origPanX: 0,
+    origPanY: 0,
   });
 
   const experimentId = useSessionStore((s) => s.experimentId);
@@ -236,8 +261,84 @@ export function BenchScene2D({
         cursor: dragRef.current.active ? 'grabbing' : 'grab',
         touchAction: 'none',
       }}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType !== 'touch') return;
+        if (zoomControlsRef.current?.contains(e.target as Node)) return;
+        activeTouchPointersRef.current.set(e.pointerId, {
+          x: e.clientX,
+          y: e.clientY,
+        });
+        if (activeTouchPointersRef.current.size === 2) {
+          dragRef.current.active = false;
+          const [p1, p2] = Array.from(activeTouchPointersRef.current.values());
+          const rect = containerRef.current?.getBoundingClientRect();
+          const left = rect?.left ?? 0;
+          const top = rect?.top ?? 0;
+          pinchRef.current = {
+            active: true,
+            startDist: Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+            startMidX: (p1.x + p2.x) / 2 - left,
+            startMidY: (p1.y + p2.y) / 2 - top,
+            origZoom: userZoom,
+            origPanX: userPan.x,
+            origPanY: userPan.y,
+          };
+          if (cameraPreset !== null) setCameraPreset(null);
+        }
+      }}
+      onPointerMoveCapture={(e) => {
+        if (e.pointerType !== 'touch') return;
+        if (!activeTouchPointersRef.current.has(e.pointerId)) return;
+        activeTouchPointersRef.current.set(e.pointerId, {
+          x: e.clientX,
+          y: e.clientY,
+        });
+        if (!pinchRef.current.active || activeTouchPointersRef.current.size < 2) {
+          return;
+        }
+        e.stopPropagation();
+        const [p1, p2] = Array.from(activeTouchPointersRef.current.values());
+        const rect = containerRef.current?.getBoundingClientRect();
+        const left = rect?.left ?? 0;
+        const top = rect?.top ?? 0;
+        const next = computePinchTransform2D({
+          startDist: pinchRef.current.startDist,
+          currDist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+          startMidX: pinchRef.current.startMidX,
+          startMidY: pinchRef.current.startMidY,
+          currMidX: (p1.x + p2.x) / 2 - left,
+          currMidY: (p1.y + p2.y) / 2 - top,
+          origZoom: pinchRef.current.origZoom,
+          origPanX: pinchRef.current.origPanX,
+          origPanY: pinchRef.current.origPanY,
+          baseScale,
+          viewportWidth: viewport.width,
+          viewportHeight: viewport.height,
+          boundsCx: stageBounds.cx,
+          boundsCy: stageBounds.cy,
+        });
+        setUserZoom(next.zoom);
+        setUserPan({ x: next.panX, y: next.panY });
+      }}
+      onPointerUpCapture={(e) => {
+        if (e.pointerType !== 'touch') return;
+        activeTouchPointersRef.current.delete(e.pointerId);
+        if (activeTouchPointersRef.current.size < 2) {
+          pinchRef.current.active = false;
+        }
+      }}
+      onPointerCancelCapture={(e) => {
+        if (e.pointerType !== 'touch') return;
+        activeTouchPointersRef.current.delete(e.pointerId);
+        if (activeTouchPointersRef.current.size < 2) {
+          pinchRef.current.active = false;
+        }
+      }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
+        if (pinchRef.current.active || activeTouchPointersRef.current.size >= 2) {
+          return;
+        }
         dragRef.current = {
           active: true,
           startX: e.clientX,
@@ -248,6 +349,9 @@ export function BenchScene2D({
         };
       }}
       onPointerMove={(e) => {
+        if (pinchRef.current.active || activeTouchPointersRef.current.size >= 2) {
+          return;
+        }
         if (selectedTerminal && mode === 'self') {
           const pt = clientToBench(e.clientX, e.clientY);
           if (pt) setPointerBenchPos(pt);
@@ -284,7 +388,7 @@ export function BenchScene2D({
           e.preventDefault();
         }
         const factor = e.deltaY < 0 ? 1.09 : 0.92;
-        setUserZoom((z) => Math.max(0.55, Math.min(2.6, z * factor)));
+        setUserZoom((z) => clampZoom2D(z * factor));
         if (cameraPreset !== null) setCameraPreset(null);
       }}
     >
@@ -401,6 +505,7 @@ export function BenchScene2D({
 
       {/* Bottom-right 2D Zoom & Fit Controls */}
       <div
+        ref={zoomControlsRef}
         onPointerDown={(e) => e.stopPropagation()}
         className="pointer-events-auto absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-full p-1 shadow-lg backdrop-blur"
         style={{
@@ -412,11 +517,11 @@ export function BenchScene2D({
         <button
           type="button"
           onClick={() => {
-            setUserZoom((z) => Math.max(0.55, z * 0.85));
+            setUserZoom((z) => Math.max(MIN_ZOOM_2D, z * 0.85));
             setCameraPreset(null);
           }}
           aria-label="Zoom out 2D bench"
-          className="h-7 w-7 rounded-full text-sm font-bold transition hover:opacity-80"
+          className="h-8 w-8 rounded-full text-sm font-bold transition hover:opacity-80 sm:h-7 sm:w-7"
         >
           −
         </button>
@@ -424,18 +529,18 @@ export function BenchScene2D({
           type="button"
           onClick={handleFitView}
           aria-label="Fit 2D bench to screen"
-          className="h-7 rounded-full px-2.5 text-xs font-semibold transition hover:opacity-80"
+          className="h-8 rounded-full px-2.5 text-xs font-semibold transition hover:opacity-80 sm:h-7"
         >
           Fit ({Math.round(userZoom * 100)}%)
         </button>
         <button
           type="button"
           onClick={() => {
-            setUserZoom((z) => Math.min(2.6, z * 1.18));
+            setUserZoom((z) => Math.min(MAX_ZOOM_2D, z * 1.18));
             setCameraPreset(null);
           }}
           aria-label="Zoom in 2D bench"
-          className="h-7 w-7 rounded-full text-sm font-bold transition hover:opacity-80"
+          className="h-8 w-8 rounded-full text-sm font-bold transition hover:opacity-80 sm:h-7 sm:w-7"
         >
           +
         </button>

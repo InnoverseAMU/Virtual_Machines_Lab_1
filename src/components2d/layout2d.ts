@@ -216,3 +216,60 @@ export function getPresetTransform2D(
     zoom,
   };
 }
+
+export const MIN_ZOOM_2D = 0.5;
+export const MAX_ZOOM_2D = 4;
+
+export function clampZoom2D(zoom: number): number {
+  return clamp(zoom, MIN_ZOOM_2D, MAX_ZOOM_2D);
+}
+
+export interface PinchTransformInput {
+  startDist: number;
+  currDist: number;
+  startMidX: number;
+  startMidY: number;
+  currMidX: number;
+  currMidY: number;
+  origZoom: number;
+  origPanX: number;
+  origPanY: number;
+  baseScale: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  boundsCx: number;
+  boundsCy: number;
+}
+
+/**
+ * Computes the updated zoom and pan for a 2-finger pinch gesture so the bench
+ * point under the initial midpoint remains anchored under the current midpoint.
+ */
+export function computePinchTransform2D(
+  input: PinchTransformInput,
+): { zoom: number; panX: number; panY: number } {
+  const safeStartDist = Math.max(1, input.startDist);
+  const safeCurrDist = Math.max(1, input.currDist);
+  const zoom = clampZoom2D(input.origZoom * (safeCurrDist / safeStartDist));
+  const scale0 = input.baseScale * input.origZoom;
+  const scale1 = input.baseScale * zoom;
+
+  const translateX0 =
+    input.viewportWidth / 2 - input.boundsCx * scale0 + input.origPanX;
+  const translateY0 =
+    input.viewportHeight / 2 - input.boundsCy * scale0 + input.origPanY;
+
+  const benchX = (input.startMidX - translateX0) / scale0;
+  const benchY = (input.startMidY - translateY0) / scale0;
+
+  const panX =
+    input.currMidX -
+    benchX * scale1 -
+    (input.viewportWidth / 2 - input.boundsCx * scale1);
+  const panY =
+    input.currMidY -
+    benchY * scale1 -
+    (input.viewportHeight / 2 - input.boundsCy * scale1);
+
+  return { zoom, panX, panY };
+}
