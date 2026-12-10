@@ -507,7 +507,7 @@ export function BenchScene2D({
       <div
         ref={zoomControlsRef}
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-full p-1 shadow-lg backdrop-blur"
+        className="pointer-events-auto absolute right-3 bottom-16 z-[15] flex items-center gap-1.5 rounded-full px-2 py-1.5 shadow-lg backdrop-blur sm:gap-1 sm:p-1 md:bottom-3 md:z-20"
         style={{
           backgroundColor: 'var(--vml-panel)',
           border: '1px solid var(--vml-border)',
