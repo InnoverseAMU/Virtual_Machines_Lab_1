@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { useThemeStore } from '../stores/themeStore';
 import {
   NET_WIRE_COLORS,
   TERMINAL_SELECTED_COLOR,
@@ -48,5 +49,9 @@ describe('Theme token parity and contrast', () => {
   it('tooltip text has >= 4.5:1 contrast against tooltip background in both themes', () => {
     expect(contrastRatio('#f8fafc', '#0f172a')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#0f172a', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('defaults theme mode to system when no preference is stored', () => {
+    expect(useThemeStore.getState().mode).toBe('system');
   });
 });
